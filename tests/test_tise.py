@@ -88,3 +88,27 @@ def test_k_must_be_smaller_than_grid():
     x, _ = build_grid(0.0, 1.0, 10)
     with pytest.raises(ValueError):
         solve(x, potentials.free(), k=10)
+
+
+def test_matches_exact_discrete_spectrum():
+    """V = 0 on the grid has the closed form E_n = (1 - cos(n pi/(N+1))) / dx^2.
+
+    This isolates the eigensolver from the O(dx^2) discretization error.
+    """
+    N = 1999
+    x, dx = build_grid(0.0, 1.0, N)
+    states = solve(x, potentials.free(), k=5)
+    n = np.arange(1, 6)
+    exact = 2.0 * np.sin(n * np.pi / (2 * (N + 1))) ** 2 / dx**2
+    assert np.allclose(states.energies, exact, rtol=0, atol=1e-8)
+
+
+def test_odd_state_signs_are_deterministic():
+    """Odd states have two equal lobes; the left one is the positive one, always."""
+    x, _ = build_grid(-12.0, 12.0, 3001)
+    states = solve(x, potentials.harmonic(), k=6)
+    for n in (1, 3, 5):
+        psi = states.states[:, n]
+        left = psi[: len(x) // 2]
+        assert left[np.argmax(np.abs(left))] > 0
+    assert np.array_equal(states.states, solve(x, potentials.harmonic(), k=6).states)

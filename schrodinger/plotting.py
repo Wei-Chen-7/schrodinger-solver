@@ -66,7 +66,7 @@ def plot_snapshots(x, V, times, frames, x_split=None, title=""):
     v_finite = Vx[np.isfinite(Vx)]
     v_scale = dens_max / (np.max(np.abs(v_finite)) + 1e-12) if v_finite.size else 0.0
 
-    for ax, t, psi in zip(axes, times, frames):
+    for ax, t, psi in zip(axes, times, frames, strict=False):
         ax.fill_between(x, Vx * v_scale, color="0.85", lw=0)
         ax.plot(x, np.abs(psi) ** 2, color="C0", lw=1.4)
         if x_split is not None:

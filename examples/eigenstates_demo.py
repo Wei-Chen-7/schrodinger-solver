@@ -25,7 +25,7 @@ os.makedirs(FIG_DIR, exist_ok=True)
 def _table(title, n, numeric, exact):
     print(f"\n{title}")
     print(f"{'n':>3} {'numerical':>14} {'analytic':>14} {'rel. error':>12}")
-    for ni, num, ex in zip(n, numeric, exact):
+    for ni, num, ex in zip(n, numeric, exact, strict=True):
         rel = abs(num - ex) / abs(ex)
         print(f"{ni:>3} {num:>14.6f} {ex:>14.6f} {rel:>12.2e}")
 

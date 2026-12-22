@@ -1,4 +1,4 @@
-"""A small, well-tested 1-D Schrödinger equation solver.
+"""A small, well-tested 1-D and 2-D Schrödinger equation solver.
 
 Two complementary solvers, both in natural units (``hbar = m = 1`` by default):
 
@@ -7,7 +7,7 @@ Two complementary solvers, both in natural units (``hbar = m = 1`` by default):
   bound-state spectrum (energies and wavefunctions).
 * :mod:`schrodinger.tise2d` — the same idea in *2-D*. The kinetic operator is a
   Kronecker sum of the two 1-D operators, so the Hamiltonian stays sparse and
-  the lowest eigenstates come straight from ``eigsh``.
+  the lowest eigenstates come from shift-invert ``eigsh``.
 * :mod:`schrodinger.tdse` — the *time-dependent* equation. Propagates a
   wavepacket with the split-step Fourier method, which is unitary to machine
   precision and therefore conserves the norm exactly.

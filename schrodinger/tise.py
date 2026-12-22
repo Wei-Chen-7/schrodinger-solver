@@ -4,9 +4,9 @@ We discretize
 
     H = -hbar^2 / (2 m) d^2/dx^2 + V(x)
 
-on a uniform grid with Dirichlet boundary conditions (``psi = 0`` half a grid
-step beyond the first and last samples) and find the lowest-lying eigenpairs
-with a sparse symmetric eigensolver.
+on a uniform grid with Dirichlet boundary conditions (``psi = 0`` one grid
+step beyond the first and last samples). The matrix is symmetric tridiagonal, so
+the lowest-lying eigenpairs come from LAPACK's direct tridiagonal eigensolver.
 
 Boundary-condition note
 ------------------------
@@ -22,9 +22,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy import sparse
-from scipy.sparse.linalg import eigsh
-
-from .potentials import Potential
+from scipy.linalg import eigh_tridiagonal
 
 
 @dataclass
@@ -81,6 +79,20 @@ def hamiltonian(x: np.ndarray, V, hbar: float = 1.0, m: float = 1.0) -> sparse.c
     return H
 
 
+def _fix_signs(vecs: np.ndarray) -> None:
+    """Flip columns in place so that each one's largest lobe is positive.
+
+    A state that is odd about the grid centre has two lobes of equal height and
+    opposite sign, so a bare ``argmax`` would let rounding noise pick the sign.
+    Taking the first entry within a small tolerance of the maximum settles it.
+    """
+    for j in range(vecs.shape[1]):
+        mag = np.abs(vecs[:, j])
+        first = np.argmax(mag >= (1.0 - 1e-6) * mag.max())
+        if vecs[first, j] < 0:
+            vecs[:, j] *= -1.0
+
+
 def solve(x: np.ndarray, V, k: int = 6, hbar: float = 1.0, m: float = 1.0) -> Eigenstates:
     """Find the ``k`` lowest eigenstates of ``H`` on grid ``x`` for potential ``V``.
 
@@ -88,25 +100,24 @@ def solve(x: np.ndarray, V, k: int = 6, hbar: float = 1.0, m: float = 1.0) -> Ei
     wavefunctions normalized and sign-fixed (largest lobe positive) so plots
     and tests are reproducible.
     """
+    if k < 1:
+        raise ValueError("k must be at least 1")
     if k >= len(x):
         raise ValueError("k must be smaller than the number of grid points")
 
     H = hamiltonian(x, V, hbar=hbar, m=m)
     dx = x[1] - x[0]
 
-    # 'SA' = smallest algebraic eigenvalues (the bound-state spectrum).
-    energies, vecs = eigsh(H, k=k, which="SA")
-    order = np.argsort(energies)
-    energies, vecs = energies[order], vecs[:, order]
+    # H is tridiagonal: solve directly for the k lowest pairs (sorted ascending).
+    # Iterating with eigsh needs tens of thousands of matvecs on a fine grid.
+    energies, vecs = eigh_tridiagonal(
+        H.diagonal(), H.diagonal(1), select="i", select_range=(0, k - 1)
+    )
 
     # Normalize so that sum |psi|^2 dx = 1.
     norms = np.sqrt(np.sum(np.abs(vecs) ** 2, axis=0) * dx)
     vecs = vecs / norms
 
-    # Deterministic sign convention: largest-magnitude entry is positive.
-    for j in range(vecs.shape[1]):
-        imax = np.argmax(np.abs(vecs[:, j]))
-        if vecs[imax, j] < 0:
-            vecs[:, j] *= -1.0
+    _fix_signs(vecs)
 
     return Eigenstates(x=x, energies=energies, states=vecs, dx=dx)

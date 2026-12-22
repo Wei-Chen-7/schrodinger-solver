@@ -4,7 +4,7 @@ A small, well-tested **Schrödinger equation solver** in Python. It does three
 things, and tries to do them honestly:
 
 1. **Bound states** (time-independent equation) for an *arbitrary* potential,
-   via a finite-difference Hamiltonian and a sparse eigensolver.
+   via a finite-difference Hamiltonian and a tridiagonal eigensolver.
 2. **Wavepacket dynamics** (time-dependent equation) via the **split-step
    Fourier method**, which is unitary to machine precision and conserves the
    norm exactly.
@@ -35,13 +35,14 @@ visualizes the results.
 - **Arbitrary potentials.** Harmonic, finite/infinite well, rectangular
   barrier, quartic double well, linear field — or pass your own `V(x)`.
 - **Sparse and fast.** The Hamiltonian is assembled as a sparse tridiagonal
-  matrix; only the lowest-lying states are computed (`scipy.sparse.linalg.eigsh`).
+  matrix; only the lowest-lying states are computed, directly, with LAPACK
+  (`scipy.linalg.eigh_tridiagonal`).
 - **Two dimensions, too.** The 2-D Hamiltonian is a Kronecker sum
   `H = Hx ⊗ I + I ⊗ Hy` (plus any `V(x, y)` on the diagonal), so it stays sparse
-  and the same `eigsh` call returns the lowest states.
+  and shift-invert Lanczos (`scipy.sparse.linalg.eigsh`) returns the lowest states.
 - **Unitary time evolution.** Strang-split FFT propagator; norm conserved to
   ~10⁻¹⁰ over thousands of steps.
-- **Validated.** 20 `pytest` tests compare against analytic spectra,
+- **Validated.** 24 `pytest` tests compare against analytic spectra,
   degeneracies, and transmission coefficients.
 
 ## Results
@@ -100,7 +101,7 @@ T = Tx ⊗ I_y + I_x ⊗ Ty
 
 and the potential `V(x, y)` goes on the diagonal — so *separable* potentials and
 *arbitrary* callables are handled the same way, and the matrix stays sparse. The
-lowest eigenpairs come from the same `eigsh`; eigenvectors reshape back to
+lowest eigenpairs come from `eigsh` in shift-invert mode; eigenvectors reshape back to
 `(Nx, Ny)` for plotting.
 
 The validation mirrors the 1-D case. The **rectangular box** reproduces
@@ -133,7 +134,7 @@ sum inherits the same rate.
 pip install -r requirements.txt        # numpy, scipy, matplotlib, pytest
 # (optional) install as a package:  pip install -e .
 
-python -m pytest -q                       # run the 20 validation tests
+python -m pytest -q                       # run the 24 validation tests
 python examples/eigenstates_demo.py       # 1-D spectra + figures
 python examples/tunneling_demo.py         # tunneling + figure
 python examples/eigenstates_2d_demo.py    # 2-D spectra + figure
@@ -170,15 +171,16 @@ psi0 = states2d.wavefunction(0)   # ground state on the (Nx, Ny) grid
 kinetic operator with the three-point second-derivative stencil. The
 Hamiltonian becomes a symmetric tridiagonal matrix
 `H = -ħ²/(2m) D² + diag(V(xᵢ))`; its lowest eigenpairs are the bound-state
-energies and wavefunctions. Dirichlet boundary conditions put the walls half a
+energies and wavefunctions. Dirichlet boundary conditions put the walls one
 grid step beyond the domain, so the effective box width is `(N+1)·dx` — a detail
 the infinite-square-well test accounts for.
 
 **Two dimensions.** Flatten the `Nx × Ny` grid (C-order, `ψ[i,j] → i·Ny + j`).
 Because the Laplacian separates, the kinetic operator is the Kronecker sum
 `Tx ⊗ I_y + I_x ⊗ Ty` of the two 1-D stencils — a sparse `(NxNy)²` matrix you
-never form densely. Add `V(xᵢ, yⱼ)` on the diagonal and hand the result to the
-same `eigsh`. For a separable `V` the diagonal factors too, recovering the tidy
+never form densely. Add `V(xᵢ, yⱼ)` on the diagonal and hand the result to
+`eigsh`, shifted to `min V` and inverted: every eigenvalue lies above that shift,
+so the lowest states converge in a few iterations. For a separable `V` the diagonal factors too, recovering the tidy
 `H = Hx ⊗ I + I ⊗ Hy`.
 
 **Time-dependent.** Split the evolution operator symmetrically:
@@ -196,13 +198,13 @@ the scheme is exactly unitary and second-order accurate in `dt`.
 ```
 schrodinger/
   potentials.py   # V(x) and V(x,y) factories: harmonic, well, barrier, ...
-  tise.py         # 1-D finite-difference Hamiltonian + sparse eigensolver
+  tise.py         # 1-D finite-difference Hamiltonian + tridiagonal eigensolver
   tise2d.py       # 2-D Hamiltonian as a Kronecker sum + sparse eigensolver
   tdse.py         # split-step Fourier propagator + diagnostics
   analytic.py     # closed-form references for validation
   plotting.py     # figure helpers (headless-safe), 1-D lines and 2-D heatmaps
 examples/         # runnable demos that produce the figures above
-tests/            # 20 pytest checks against analytic results
+tests/            # 24 pytest checks against analytic results
 ```
 
 ## References

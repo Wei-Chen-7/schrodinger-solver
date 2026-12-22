@@ -12,8 +12,6 @@ import sys
 # Make the package importable when run as "python examples/tunneling_demo.py".
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), os.pardir))
 
-import numpy as np  # noqa: E402
-
 from schrodinger import SplitStepSolver, analytic, build_grid, gaussian_wavepacket, potentials  # noqa: E402
 from schrodinger.plotting import plot_snapshots, plt  # noqa: E402
 

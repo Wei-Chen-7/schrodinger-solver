@@ -5,7 +5,7 @@ oscillator's (n+1)-fold degeneracy."""
 import numpy as np
 import pytest
 
-from schrodinger import analytic, build_grid_2d, potentials, solve_2d
+from schrodinger import analytic, build_grid_2d, potentials, solve, solve_2d
 
 
 def test_box_2d_energies():
@@ -123,3 +123,19 @@ def test_k_must_be_smaller_than_grid():
     x, y, _, _ = build_grid_2d(0.0, 1.0, 5, 0.0, 1.0, 5)
     with pytest.raises(ValueError):
         solve_2d(x, y, potentials.box_2d(), k=25)
+
+
+def test_2d_double_well_converges_and_is_reproducible():
+    """Stiff potential on which a plain 'SA' Lanczos iteration fails to converge.
+
+    V is separable, so the exact grid spectrum is all sums of 1-D energies.
+    """
+    V1 = potentials.double_well(a=1.0, b=8.0)
+    x, y, _, _ = build_grid_2d(-6.0, 6.0, 31, -6.0, 6.0, 31)
+    V = potentials.separable(V1, V1)
+    states = solve_2d(x, y, V, k=4)
+
+    e1 = solve(x, V1, k=30).energies
+    expected = np.sort(np.add.outer(e1, e1).ravel())[:4]
+    assert np.allclose(states.energies, expected, rtol=1e-10)
+    assert np.array_equal(states.states, solve_2d(x, y, V, k=4).states)

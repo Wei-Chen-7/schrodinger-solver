@@ -13,8 +13,6 @@ import sys
 # Make the package importable when run as "python examples/eigenstates_2d_demo.py".
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), os.pardir))
 
-import numpy as np  # noqa: E402
-
 from schrodinger import analytic, build_grid_2d, potentials, solve_2d  # noqa: E402
 from schrodinger.plotting import plot_eigenstates_2d, plt  # noqa: E402
 
@@ -25,7 +23,7 @@ os.makedirs(FIG_DIR, exist_ok=True)
 def _table(title, numeric, exact, labels):
     print(f"\n{title}")
     print(f"{'(nx,ny)':>10} {'numerical':>14} {'analytic':>14} {'rel. error':>12}")
-    for lab, num, ex in zip(labels, numeric, exact):
+    for lab, num, ex in zip(labels, numeric, exact, strict=True):
         rel = abs(num - ex) / abs(ex)
         print(f"{lab:>10} {num:>14.6f} {ex:>14.6f} {rel:>12.2e}")
 

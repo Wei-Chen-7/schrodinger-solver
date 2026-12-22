@@ -55,13 +55,18 @@ class SplitStepSolver:
             self._kinetic_phase_cache[dt] = phase
         return phase
 
+    def _half_potential_phase(self, dt: float) -> np.ndarray:
+        return np.exp(-1j * self.V * dt / (2.0 * self.hbar))
+
+    @staticmethod
+    def _apply_step(psi: np.ndarray, half_V: np.ndarray, kinetic: np.ndarray) -> np.ndarray:
+        psi = half_V * psi
+        psi = np.fft.ifft(kinetic * np.fft.fft(psi))
+        return half_V * psi
+
     def step(self, psi: np.ndarray, dt: float) -> np.ndarray:
         """Advance ``psi`` by one time step ``dt`` (Strang splitting)."""
-        half_V = np.exp(-1j * self.V * dt / (2.0 * self.hbar))
-        psi = half_V * psi
-        psi = np.fft.ifft(self._kinetic_phase(dt) * np.fft.fft(psi))
-        psi = half_V * psi
-        return psi
+        return self._apply_step(psi, self._half_potential_phase(dt), self._kinetic_phase(dt))
 
     def evolve(self, psi0: np.ndarray, dt: float, steps: int, save_every: int = 1):
         """Evolve ``psi0`` for ``steps`` steps, snapshotting every ``save_every``.
@@ -71,8 +76,10 @@ class SplitStepSolver:
         psi = np.asarray(psi0, dtype=complex).copy()
         frames = [psi.copy()]
         times = [0.0]
+        # V and dt are fixed here, so compute the phases once, not every step.
+        half_V, kinetic = self._half_potential_phase(dt), self._kinetic_phase(dt)
         for n in range(1, steps + 1):
-            psi = self.step(psi, dt)
+            psi = self._apply_step(psi, half_V, kinetic)
             if n % save_every == 0:
                 frames.append(psi.copy())
                 times.append(n * dt)
